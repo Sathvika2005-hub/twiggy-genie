@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Twiggy Genie - Food Ordering</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #fffaf5;
+    color: #29221e;
+}
+
+header {
+    background: #fc6b32;
+    color: white;
+    padding: 22px 7%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+header h1 { margin: 0; font-size: 27px; }
+
+.hero {
+    padding: 45px 7%;
+    background: #fff0e5;
+}
+
+.hero h2 { font-size: 34px; }
+.hero p { color: #6b5c52; }
+
+.search {
+    width: 100%;
+    max-width: 550px;
+    padding: 15px;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    margin-top: 15px;
+    font-size: 16px;
+}
+
+main { padding: 30px 7%; }
+
+.restaurant-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 20px;
+}
+
+.restaurant {
+    background: white;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 3px 15px #00000010;
+    margin-bottom: 10px;
+}
+
+.restaurant h3 { color: #e85c28; }
+
+button {
+    background: #fc6b32;
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    margin: 5px;
+}
+
+button:hover { background: #df501e; }
+
+#message { margin-top: 20px; font-weight: bold; }
+
+#cart {
+    background: #fff0e5;
+    padding: 20px;
+    margin-top: 25px;
+    border-radius: 12px;
+}
+
+#ai-agent {
+    max-width: 900px;
+    margin: 30px auto;
+    padding: 20px;
+    background: #fff7ed;
+    border-radius: 15px;
+}
+
+#chatMessages {
+    min-height: 200px;
+    max-height: 450px;
+    overflow-y: auto;
+    background: white;
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 15px;
+}
+
+.chat-input {
+    display: flex;
+    gap: 10px;
+}
+
+#userMessage {
+    flex: 1;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+}
+
+.chat-dish {
+    background: white;
+    padding: 12px;
+    margin: 10px 0;
+    border: 1px solid #f1d6c6;
+    border-radius: 10px;
+}
+
+.chat-dish h4 {
+    margin: 4px 0;
+    color: #e85c28;
+}
+
+.chat-dish p { margin: 5px 0; }
+
+@media(max-width:600px) {
+    .chat-input { flex-direction: column; }
+    header h1 { font-size: 21px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>🍔 Twiggy Genie</h1>
+    <span>AI Food Ordering</span>
+</header>
+
+<section class="hero">
+    <h2>Your food, your way! 🍕</h2>
+    <p>Discover restaurants and delicious dishes with Twiggy Genie.</p>
+    <input class="search" id="search"
+        placeholder="Search restaurants..."
+        oninput="showRestaurants()">
+</section>
+
+<main>
+    <h2>Popular Restaurants</h2>
+
+    <div id="restaurants" class="restaurant-list">
+        Loading restaurants...
+    </div>
+
+    <p id="message"></p>
+
+    <div id="cart">
+        <h2>🛒 My Cart</h2>
+        <div id="cartItems">Your cart is empty.</div>
+        <h3 id="total">Total: ₹0</h3>
+
+        <button onclick="checkout()">Checkout & Place Order</button>
+        <p id="orderMessage"></p>
+
+        <hr>
+        <h2>📦 Track Your Order</h2>
+        <input type="text" id="trackOrderId"
+            placeholder="Enter your Order ID">
+        <button onclick="trackOrder()">Track Order</button>
+        <p id="trackingResult"></p>
+    </div>
+</main>
+
+<section id="ai-agent">
+    <h2>🤖 Twiggy Genie AI Assistant</h2>
+    <p>Tell me what food you want!</p>
+
+    <div id="chatMessages">
+        <p><b>Genie:</b> Hi! Welcome to Twiggy Genie. What would you like to eat today?</p>
+    </div>
+
+    <div class="chat-input">
+        <input id="userMessage" type="text"
+            placeholder="Example: I want Jain food under 500"
+            onkeydown="if(event.key === 'Enter') sendMessage()">
+        <button onclick="sendMessage()">Send</button>
+    </div>
+</section>
+
+<script>
+
+const API = "http://127.0.0.1:8000";
+
+let restaurantData = [];
+let cart = [];
+let lastOrder = null;
+
+window.currentDishes = [];
+
+// LOAD RESTAURANTS
+
+async function loadRestaurants() {
+    try {
+        // CALL MCP TOOL: search_dishes
+
+statusMessage.textContent = "Genie: Calling MCP tool search_dishes...";
+
+const response = await fetch(API + "/mcp/search-dishes");
+
+if (!response.ok) {
+    throw new Error("MCP dish search failed");
+}
+
+const mcpResult = await response.json();
+
+let dishes = mcpResult;
+
+if (
+    Array.isArray(mcpResult) &&
+    mcpResult.length > 0 &&
+    mcpResult[0].text
+) {
+    dishes = JSON.parse(mcpResult[0].text);
+}
+        showRestaurants();
+
+    } catch (error) {
+        document.getElementById("restaurants").textContent =
+            "Unable to load restaurants. Please start the backend.";
+    }
+}
+
+// SHOW RESTAURANTS
+
+function showRestaurants() {
+    const search = document.getElementById("search").value.toLowerCase();
+    const container = document.getElementById("restaurants");
+
+    const filtered = restaurantData.filter(item =>
+        JSON.stringify(item).toLowerCase().includes(search)
+    );
+
+    container.innerHTML = filtered.map(item => `
+        <div class="restaurant">
+            <h3>${item.name || item.restaurant_name || "Restaurant"}</h3>
+            <p>${item.cuisine || item.location || "Explore delicious food"}</p>
+            <button onclick="showMenu('${item.id}')">Explore</button>
+        </div>
+    `).join("");
+
+    if (!filtered.length) {
+        container.textContent = "No restaurants found.";
+    }
+}
+
+// SHOW MENU
+
+async function showMenu(id) {
+    try {
+        const response = await fetch(API + "/dishes");
+        if (!response.ok) throw new Error("Failed");
+
+        const dishes = await response.json();
+        window.currentDishes = dishes;
+
+        const selectedDishes = dishes.filter(
+            dish => dish.restaurant_id === id
+        );
+
+        const container = document.getElementById("restaurants");
+
+        container.innerHTML = `
+            <h2>Available Menu</h2>
+            ${selectedDishes.map(dish => `
+                <div class="restaurant">
+                    <h3>${dish.name}</h3>
+                    <p>Type: ${dish.veg_type}</p>
+                    <p>Price: ₹${dish.price}</p>
+                    <p>Spice Level: ${dish.spice_level}/5</p>
+                    <button onclick="addToCart('${dish.id}')">Add to Cart</button>
+                </div>
+            `).join("")}
+            <button onclick="loadRestaurants()">Back to Restaurants</button>
+        `;
+
+    } catch (error) {
+        document.getElementById("message").textContent =
+            "Unable to load menu.";
+    }
+}
+
+// ADD TO CART
+
+function addToCart(dishId) {
+    const dish = window.currentDishes.find(
+        item => item.id === dishId
+    );
+
+    if (!dish) {
+        addChatMessage("Genie", "Sorry, this dish is unavailable.");
+        return;
+    }
+
+    cart.push(dish);
+    updateCart();
+
+    document.getElementById("message").textContent =
+        dish.name + " added to cart! 🛒";
+
+    addChatMessage(
+        "Genie",
+        dish.name + " added to your cart successfully! 🛒"
+    );
+}
+
+// UPDATE CART
+
+function updateCart() {
+    const cartItems = document.getElementById("cartItems");
+
+    if (cart.length === 0) {
+        cartItems.textContent = "Your cart is empty.";
+    } else {
+        cartItems.innerHTML = cart.map((dish, index) => `
+            <p>
+                ${dish.name} - ₹${dish.price}
+                <button onclick="removeFromCart(${index})">Remove</button>
+            </p>
+        `).join("");
+    }
+
+    const total = cart.reduce(
+        (sum, dish) => sum + Number(dish.price), 0
+    );
+
+    document.getElementById("total").textContent =
+        "Total: ₹" + total;
+}
+
+// REMOVE FROM CART
+
+function removeFromCart(index) {
+    cart.splice(index, 1);
+    updateCart();
+}
+
+// CHECKOUT
+
+async function checkout() {
+    if (cart.length === 0) {
+        document.getElementById("orderMessage").textContent =
+            "Your cart is empty! Please add dishes first.";
+        return;
+    }
+
+    const total = cart.reduce(
+        (sum, dish) => sum + Number(dish.price), 0
+    );
+
+    try {
+        const response = await fetch(API + "/orders", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                items: cart,
+                total: total
+            })
+        });
+
+        const order = await response.json();
+
+        if (!response.ok || order.error) {
+            throw new Error(
+                Array.isArray(order.error)
+                    ? order.error.join(", ")
+                    : order.error || "Order failed"
+            );
+        }
+
+        lastOrder = {
+            id: order.order_id,
+            status: order.status
+        };
+
+        document.getElementById("orderMessage").innerHTML =
+            "🎉 Order Placed Successfully!" +
+            "<br>Order ID: " + order.order_id +
+            "<br>Total Amount: ₹" + order.total;
+
+        cart = [];
+        updateCart();
+
+    } catch (error) {
+        document.getElementById("orderMessage").textContent =
+            "Order failed: " + error.message;
+    }
+}
+
+// TRACK ORDER
+
+async function trackOrder() {
+    const enteredId =
+        document.getElementById("trackOrderId").value.trim();
+
+    const result = document.getElementById("trackingResult");
+
+    if (!enteredId) {
+        result.textContent = "Please enter your Order ID.";
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            API + "/orders/" + encodeURIComponent(enteredId)
+        );
+
+        const order = await response.json();
+
+        if (!response.ok || order.error) {
+            result.textContent = "Order not found!";
+            return;
+        }
+
+        result.textContent =
+            "📦 " + order.status +
+            " | Order ID: " + order.order_id +
+            " | Total: ₹" + order.total;
+
+    } catch (error) {
+        result.textContent = "Unable to track order.";
+    }
+}
+
+// CHAT MESSAGE
+
+function addChatMessage(sender, message) {
+    const chat = document.getElementById("chatMessages");
+    const p = document.createElement("p");
+    const bold = document.createElement("b");
+
+    bold.textContent = sender + ": ";
+    p.appendChild(bold);
+    p.appendChild(document.createTextNode(message));
+
+    chat.appendChild(p);
+    chat.scrollTop = chat.scrollHeight;
+
+    return p;
+}
+
+// DISPLAY DISH SUGGESTIONS WITH ADD TO CART BUTTONS
+
+function showChatDishes(dishes) {
+    const chat = document.getElementById("chatMessages");
+
+    if (!dishes.length) {
+        addChatMessage(
+            "Genie",
+            "Sorry, no matching dishes found. Try another request."
+        );
+        return;
+    }
+
+    const heading = document.createElement("p");
+    heading.textContent = "Genie: Here are some dishes I found:";
+    chat.appendChild(heading);
+
+    dishes.forEach(dish => {
+        const card = document.createElement("div");
+        card.className = "chat-dish";
+
+        const name = document.createElement("h4");
+        name.textContent = dish.name;
+
+        const price = document.createElement("p");
+        price.textContent = "Price: ₹" + dish.price;
+
+        const type = document.createElement("p");
+        type.textContent = "Type: " + dish.veg_type;
+
+        const button = document.createElement("button");
+        button.textContent = "Add to Cart 🛒";
+        button.onclick = () => addToCart(dish.id);
+
+        card.appendChild(name);
+        card.appendChild(price);
+        card.appendChild(type);
+        card.appendChild(button);
+
+        chat.appendChild(card);
+    });
+
+    chat.scrollTop = chat.scrollHeight;
+}
+
+// AI ASSISTANT
+
+async function sendMessage() {
+    const input = document.getElementById("userMessage");
+    const message = input.value.trim();
+
+    if (!message) return;
+
+    addChatMessage("You", message);
+    input.value = "";
+
+    const statusMessage = addChatMessage(
+        "Genie",
+        "I'm checking our restaurants and menu for you..."
+    );
+
+    try {
+        const lowerMessage = message.toLowerCase();
+
+        const response = await fetch(API + "/dishes");
+        if (!response.ok) throw new Error("Failed to load dishes");
+
+        const dishes = await response.json();
+
+        if (!Array.isArray(dishes)) {
+            throw new Error("Invalid dishes data");
+        }
+
+        // SAVE ALL DISHES FOR CART FUNCTIONALITY
+
+        window.currentDishes = dishes;
+
+        let matches = [...dishes];
+
+        // NON-VEG FILTER FIRST
+
+        if (
+            /non[\s-]?veg|non[\s-]?vegetarian/.test(lowerMessage)
+        ) {
+            matches = matches.filter(
+                dish => String(dish.veg_type).toLowerCase() === "nonveg"
+            );
+        }
+
+        // JAIN FILTER
+
+        else if (lowerMessage.includes("jain")) {
+            matches = matches.filter(
+                dish =>
+                    dish.jain_friendly === true &&
+                    String(dish.veg_type).toLowerCase() === "veg"
+            );
+        }
+
+        // VEGETARIAN FILTER
+
+        else if (
+            /\bveg\b|vegetarian|pure veg/.test(lowerMessage)
+        ) {
+            matches = matches.filter(
+                dish => String(dish.veg_type).toLowerCase() === "veg"
+            );
+        }
+
+        // BUDGET FILTER
+
+        const budgetMatch = lowerMessage.match(
+            /(?:under|below|within|less than|max(?:imum)?|budget of|up to)\s*₹?\s*(\d+)/
+        );
+
+        if (budgetMatch) {
+            const budget = Number(budgetMatch[1]);
+
+            matches = matches.filter(
+                dish => Number(dish.price) <= budget
+            );
+        }
+
+        // ALLERGY FILTER
+
+        const allergyMatch = lowerMessage.match(
+            /(?:allergy|allergic to|avoid|without)\s+(milk|gluten|peanuts|nuts|soy|soya|eggs|egg)/
+        );
+
+        if (allergyMatch) {
+            const allergy = allergyMatch[1].toLowerCase();
+
+            matches = matches.filter(dish => {
+                const allergens = (dish.allergens || []).map(
+                    item => String(item).toLowerCase()
+                );
+
+                return !allergens.includes(allergy);
+            });
+        }
+
+        // SHOW DISHES WITH ADD TO CART BUTTONS
+
+        statusMessage.remove();
+
+        showChatDishes(matches.slice(0, 5));
+
+    } catch (error) {
+        statusMessage.textContent =
+            "Genie: Unable to connect to the food service. Please check the backend.";
+    }
+}
+
+loadRestaurants();
+
+</script>
+
+</body>
+</html>
