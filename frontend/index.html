@@ -195,44 +195,35 @@ button:hover { background: #df501e; }
 
 <script>
 
-const API = https://github.com/Sathvika2005-hub/twiggy-genie
+// BACKEND RENDER URL
+const API = "https://twiggy-genie-mmsp.onrender.com";
 
 let restaurantData = [];
 let cart = [];
-let lastOrder = null;
-
 window.currentDishes = [];
 
 // LOAD RESTAURANTS
 
 async function loadRestaurants() {
+    const container = document.getElementById("restaurants");
+
     try {
-        // CALL MCP TOOL: search_dishes
+        container.textContent = "Loading restaurants...";
 
-statusMessage.textContent = "Genie: Calling MCP tool search_dishes...";
+        const response = await fetch(API + "/restaurants");
 
-const response = await fetch(API + "/mcp/search-dishes");
+        if (!response.ok) throw new Error("Restaurant loading failed");
 
-if (!response.ok) {
-    throw new Error("MCP dish search failed");
-}
+        const data = await response.json();
 
-const mcpResult = await response.json();
+        if (!Array.isArray(data)) throw new Error("Invalid data");
 
-let dishes = mcpResult;
-
-if (
-    Array.isArray(mcpResult) &&
-    mcpResult.length > 0 &&
-    mcpResult[0].text
-) {
-    dishes = JSON.parse(mcpResult[0].text);
-}
+        restaurantData = data;
         showRestaurants();
 
     } catch (error) {
-        document.getElementById("restaurants").textContent =
-            "Unable to load restaurants. Please start the backend.";
+        container.textContent = "Unable to load restaurants. Check backend connection.";
+        console.error(error);
     }
 }
 
@@ -246,17 +237,22 @@ function showRestaurants() {
         JSON.stringify(item).toLowerCase().includes(search)
     );
 
-    container.innerHTML = filtered.map(item => `
-        <div class="restaurant">
-            <h3>${item.name || item.restaurant_name || "Restaurant"}</h3>
-            <p>${item.cuisine || item.location || "Explore delicious food"}</p>
-            <button onclick="showMenu('${item.id}')">Explore</button>
-        </div>
-    `).join("");
-
     if (!filtered.length) {
         container.textContent = "No restaurants found.";
+        return;
     }
+
+    container.innerHTML = filtered.map(item => {
+        const id = item.id || item.restaurant_id;
+
+        return `
+            <div class="restaurant">
+                <h3>${item.name || item.restaurant_name || "Restaurant"}</h3>
+                <p>${item.cuisine || item.location || "Explore delicious food"}</p>
+                <button onclick="showMenu('${id}')">Explore</button>
+            </div>
+        `;
+    }).join("");
 }
 
 // SHOW MENU
@@ -264,20 +260,28 @@ function showRestaurants() {
 async function showMenu(id) {
     try {
         const response = await fetch(API + "/dishes");
-        if (!response.ok) throw new Error("Failed");
+
+        if (!response.ok) throw new Error("Menu loading failed");
 
         const dishes = await response.json();
         window.currentDishes = dishes;
 
-        const selectedDishes = dishes.filter(
-            dish => dish.restaurant_id === id
+        const selected = dishes.filter(
+            dish => String(dish.restaurant_id) === String(id)
         );
 
         const container = document.getElementById("restaurants");
 
+        if (!selected.length) {
+            container.innerHTML =
+                "<p>No dishes available.</p>" +
+                '<button onclick="loadRestaurants()">Back</button>';
+            return;
+        }
+
         container.innerHTML = `
             <h2>Available Menu</h2>
-            ${selectedDishes.map(dish => `
+            ${selected.map(dish => `
                 <div class="restaurant">
                     <h3>${dish.name}</h3>
                     <p>Type: ${dish.veg_type}</p>
@@ -290,17 +294,15 @@ async function showMenu(id) {
         `;
 
     } catch (error) {
-        document.getElementById("message").textContent =
-            "Unable to load menu.";
+        document.getElementById("message").textContent = "Unable to load menu.";
+        console.error(error);
     }
 }
 
 // ADD TO CART
 
 function addToCart(dishId) {
-    const dish = window.currentDishes.find(
-        item => item.id === dishId
-    );
+    const dish = window.currentDishes.find(item => item.id === dishId);
 
     if (!dish) {
         addChatMessage("Genie", "Sorry, this dish is unavailable.");
@@ -311,12 +313,9 @@ function addToCart(dishId) {
     updateCart();
 
     document.getElementById("message").textContent =
-        dish.name + " added to cart! 🛒";
+        dish.name + " added to cart!";
 
-    addChatMessage(
-        "Genie",
-        dish.name + " added to your cart successfully! 🛒"
-    );
+    addChatMessage("Genie", dish.name + " added to your cart!");
 }
 
 // UPDATE CART
@@ -324,7 +323,7 @@ function addToCart(dishId) {
 function updateCart() {
     const cartItems = document.getElementById("cartItems");
 
-    if (cart.length === 0) {
+    if (!cart.length) {
         cartItems.textContent = "Your cart is empty.";
     } else {
         cartItems.innerHTML = cart.map((dish, index) => `
@@ -339,8 +338,7 @@ function updateCart() {
         (sum, dish) => sum + Number(dish.price), 0
     );
 
-    document.getElementById("total").textContent =
-        "Total: ₹" + total;
+    document.getElementById("total").textContent = "Total: ₹" + total;
 }
 
 // REMOVE FROM CART
@@ -353,9 +351,9 @@ function removeFromCart(index) {
 // CHECKOUT
 
 async function checkout() {
-    if (cart.length === 0) {
+    if (!cart.length) {
         document.getElementById("orderMessage").textContent =
-            "Your cart is empty! Please add dishes first.";
+            "Your cart is empty! Add dishes first.";
         return;
     }
 
@@ -366,9 +364,7 @@ async function checkout() {
     try {
         const response = await fetch(API + "/orders", {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 items: cart,
                 total: total
@@ -385,15 +381,12 @@ async function checkout() {
             );
         }
 
-        lastOrder = {
-            id: order.order_id,
-            status: order.status
-        };
-
         document.getElementById("orderMessage").innerHTML =
             "🎉 Order Placed Successfully!" +
             "<br>Order ID: " + order.order_id +
             "<br>Total Amount: ₹" + order.total;
+
+        document.getElementById("trackOrderId").value = order.order_id;
 
         cart = [];
         updateCart();
@@ -407,19 +400,17 @@ async function checkout() {
 // TRACK ORDER
 
 async function trackOrder() {
-    const enteredId =
-        document.getElementById("trackOrderId").value.trim();
-
+    const id = document.getElementById("trackOrderId").value.trim();
     const result = document.getElementById("trackingResult");
 
-    if (!enteredId) {
+    if (!id) {
         result.textContent = "Please enter your Order ID.";
         return;
     }
 
     try {
         const response = await fetch(
-            API + "/orders/" + encodeURIComponent(enteredId)
+            API + "/orders/" + encodeURIComponent(id)
         );
 
         const order = await response.json();
@@ -456,22 +447,17 @@ function addChatMessage(sender, message) {
     return p;
 }
 
-// DISPLAY DISH SUGGESTIONS WITH ADD TO CART BUTTONS
+// SHOW CHAT DISHES
 
 function showChatDishes(dishes) {
     const chat = document.getElementById("chatMessages");
 
     if (!dishes.length) {
-        addChatMessage(
-            "Genie",
-            "Sorry, no matching dishes found. Try another request."
-        );
+        addChatMessage("Genie", "Sorry, no matching dishes found.");
         return;
     }
 
-    const heading = document.createElement("p");
-    heading.textContent = "Genie: Here are some dishes I found:";
-    chat.appendChild(heading);
+    addChatMessage("Genie", "Here are some dishes I found:");
 
     dishes.forEach(dish => {
         const card = document.createElement("div");
@@ -490,18 +476,14 @@ function showChatDishes(dishes) {
         button.textContent = "Add to Cart 🛒";
         button.onclick = () => addToCart(dish.id);
 
-        card.appendChild(name);
-        card.appendChild(price);
-        card.appendChild(type);
-        card.appendChild(button);
-
+        card.append(name, price, type, button);
         chat.appendChild(card);
     });
 
     chat.scrollTop = chat.scrollHeight;
 }
 
-// AI ASSISTANT
+// AI ASSISTANT - RULE-BASED FOOD SEARCH
 
 async function sendMessage() {
     const input = document.getElementById("userMessage");
@@ -512,34 +494,25 @@ async function sendMessage() {
     addChatMessage("You", message);
     input.value = "";
 
-    const statusMessage = addChatMessage(
-        "Genie",
-        "I'm checking our restaurants and menu for you..."
-    );
+    const status = addChatMessage("Genie", "Searching available dishes...");
 
     try {
-        const lowerMessage = message.toLowerCase();
-
         const response = await fetch(API + "/dishes");
-        if (!response.ok) throw new Error("Failed to load dishes");
+
+        if (!response.ok) throw new Error("Dish search failed");
 
         const dishes = await response.json();
 
-        if (!Array.isArray(dishes)) {
-            throw new Error("Invalid dishes data");
-        }
-
-        // SAVE ALL DISHES FOR CART FUNCTIONALITY
+        if (!Array.isArray(dishes)) throw new Error("Invalid dishes data");
 
         window.currentDishes = dishes;
 
+        const text = message.toLowerCase();
         let matches = [...dishes];
 
-        // NON-VEG FILTER FIRST
+        // NON-VEG FILTER
 
-        if (
-            /non[\s-]?veg|non[\s-]?vegetarian/.test(lowerMessage)
-        ) {
+        if (/non[\s-]?veg|non[\s-]?vegetarian/.test(text)) {
             matches = matches.filter(
                 dish => String(dish.veg_type).toLowerCase() === "nonveg"
             );
@@ -547,19 +520,16 @@ async function sendMessage() {
 
         // JAIN FILTER
 
-        else if (lowerMessage.includes("jain")) {
+        else if (text.includes("jain")) {
             matches = matches.filter(
-                dish =>
-                    dish.jain_friendly === true &&
-                    String(dish.veg_type).toLowerCase() === "veg"
+                dish => dish.jain_friendly === true &&
+                String(dish.veg_type).toLowerCase() === "veg"
             );
         }
 
-        // VEGETARIAN FILTER
+        // VEG FILTER
 
-        else if (
-            /\bveg\b|vegetarian|pure veg/.test(lowerMessage)
-        ) {
+        else if (/\bveg\b|vegetarian|pure veg/.test(text)) {
             matches = matches.filter(
                 dish => String(dish.veg_type).toLowerCase() === "veg"
             );
@@ -567,47 +537,45 @@ async function sendMessage() {
 
         // BUDGET FILTER
 
-        const budgetMatch = lowerMessage.match(
-            /(?:under|below|within|less than|max(?:imum)?|budget of|up to)\s*₹?\s*(\d+)/
+        const budget = text.match(
+            /(?:under|below|within|less than|max|budget of|up to)\s*₹?\s*(\d+)/
         );
 
-        if (budgetMatch) {
-            const budget = Number(budgetMatch[1]);
-
+        if (budget) {
             matches = matches.filter(
-                dish => Number(dish.price) <= budget
+                dish => Number(dish.price) <= Number(budget[1])
             );
         }
 
         // ALLERGY FILTER
 
-        const allergyMatch = lowerMessage.match(
+        const allergy = text.match(
             /(?:allergy|allergic to|avoid|without)\s+(milk|gluten|peanuts|nuts|soy|soya|eggs|egg)/
         );
 
-        if (allergyMatch) {
-            const allergy = allergyMatch[1].toLowerCase();
+        if (allergy) {
+            const unwanted = allergy[1].toLowerCase();
 
             matches = matches.filter(dish => {
                 const allergens = (dish.allergens || []).map(
                     item => String(item).toLowerCase()
                 );
 
-                return !allergens.includes(allergy);
+                return !allergens.includes(unwanted);
             });
         }
 
-        // SHOW DISHES WITH ADD TO CART BUTTONS
-
-        statusMessage.remove();
-
+        status.remove();
         showChatDishes(matches.slice(0, 5));
 
     } catch (error) {
-        statusMessage.textContent =
-            "Genie: Unable to connect to the food service. Please check the backend.";
+        status.textContent =
+            "Genie: Unable to connect to food service. Check backend.";
+        console.error(error);
     }
 }
+
+// START APPLICATION
 
 loadRestaurants();
 
