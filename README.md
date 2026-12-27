@@ -1,80 +1,104 @@
-Twiggy Genie 🍔
+# 🍔 Twiggy Genie
+### Order Food from Any AI Assistant, over MCP
 
-Order Food from Any AI Assistant, over MCP
+Twiggy Genie is an AI-assisted food ordering application that helps users discover restaurants, search dishes, apply food preferences, place simulated orders, and track orders.
 
-Twiggy Genie is an AI-assisted food ordering application built using Python, FastAPI, MCP, SQLite, HTML, CSS and JavaScript.
+## 🚀 Live Demo
 
-Features
+- **Frontend:** https://twiggy-genie-1-7wz4.onrender.com
+- **Backend API:** https://twiggy-genie-mmsp.onrender.com
+- **API Documentation:** https://twiggy-genie-mmsp.onrender.com/docs
 
-- Restaurant and dish discovery
-- Vegetarian and non-vegetarian filters
-- Jain food filtering
+## ✨ Features
+
+- Restaurant discovery
+- Dish and menu search
+- Vegetarian and non-vegetarian filtering
+- Jain-friendly food filtering
 - Budget-based food search
 - Allergy-aware filtering
 - Add to cart and checkout
 - Simulated order placement
 - Order tracking
-- MCP tools for restaurant search, dish search, order placement and tracking
-- SQLite database for storing orders
-- 25 sample intent evaluation tests
+- MCP tools for restaurant search, dish search, placing orders and tracking orders
 
-Technology Stack
+## 🛠 Technology Stack
 
-- Python 3.13
+- Python
 - FastAPI
-- MCP Python SDK
+- Model Context Protocol (MCP)
 - SQLite
 - SQLAlchemy
-- HTML, CSS and JavaScript
+- HTML
+- CSS
+- JavaScript
 
-Run the Backend
+## 🏗 Project Structure
 
-Install dependencies:
+- backend/ – FastAPI backend and MCP server
+- frontend/ – Food ordering web application
+- data/ – Restaurant, dish and intent datasets
+- tests/ – Evaluation test scripts
 
-pip install fastapi uvicorn sqlalchemy "mcp[cli]"
-
-Start the backend:
-
-uvicorn backend.app.main:app --reload
-
-Open:
-http://127.0.0.1:8000
-
-API documentation:
-http://127.0.0.1:8000/docs
-
-MCP Tools
+## 🔌 MCP Tools
 
 1. search_restaurants
 2. search_dishes
 3. place_order
 4. track_order
 
-Orders require confirmation before placement.
+Order placement requires user confirmation.
 
-Evaluation
+## 🧪 Evaluation Results
 
-Metric| Result
-Total Tests| 25
-Passed| 25
-Failed| 0
-Success Rate| 100%
+| Metric | Result |
+|---|---:|
+| Total Tests | 25 |
+| Passed | 25 |
+| Failed | 0 |
+| Success Rate | 100% |
 
-These results represent local intent-filter evaluation checks.
+These results are from local intent evaluation tests.
 
-Safety and Limitations
+## ✅ Live Testing
 
-- Food preferences and allergy filters are included.
-- Budget validation is implemented.
+The following features were tested on the deployed website:
+
+- Restaurant loading
+- Menu loading
+- Add to Cart
+- Checkout
+- Order Tracking
+- Vegetarian food search
+- Budget-based food search
+
+## 🔒 Safety and Limitations
+
+- Food preference and allergy filtering are implemented.
+- Budget restrictions are checked.
 - Orders are simulated; no real payments are processed.
-- The current chat uses rule-based filtering, not a connected generative AI model.
-- Authentication and production deployment are not yet implemented.
+- The current frontend chat uses rule-based filtering, not a connected generative AI model.
+- MCP tools were tested locally using MCP Inspector.
+- Hosted MCP connectivity and authentication are not yet verified.
 
-Future Improvements
+## ▶ Run Locally
+
+Install dependencies:
+
+pip install fastapi uvicorn sqlalchemy "mcp[cli]"
+
+Start backend:
+
+uvicorn backend.app.main:app --reload
+
+Open:
+
+http://127.0.0.1:8000/docs
+
+## 🔮 Future Improvements
 
 - Generative AI integration
 - User authentication
 - Previous order preference memory
 - Streaming chat responses
 - Voice ordering
-- Production deployment
